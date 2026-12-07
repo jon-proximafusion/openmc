@@ -804,23 +804,23 @@ def quiet_dll(output=True):
     # capturing output at the file descriptor level. Suppressing the output is
     # only cosmetic, so fall back to leaving it alone rather than failing.
     try:
-        stdout_fileno = sys.stdout.fileno()
+        sys.stdout.fileno()
     except (AttributeError, OSError, io.UnsupportedOperation):
         yield
         return
 
-    with _redirect_stdout_to_devnull(stdout_fileno):
+    with _redirect_stdout_to_devnull():
         yield
 
 
 @contextmanager
-def _redirect_stdout_to_devnull(stdout_fileno):
+def _redirect_stdout_to_devnull():
     """Sends anything written to the stdout file descriptor to devnull"""
 
     sys.stdout.flush()
     # Save the initial file descriptor states
     initial_stdout = sys.stdout
-    initial_stdout_fno = os.dup(stdout_fileno)
+    initial_stdout_fno = os.dup(1)
     # Get a garbage descriptor so we can throw away output
     devnull = os.open(os.devnull, os.O_WRONLY)
 
@@ -838,4 +838,7 @@ def _redirect_stdout_to_devnull(stdout_fileno):
         # Now we just clean up after ourselves and reset the streams
         sys.stdout = initial_stdout
         sys.stdout.flush()
-        os.dup2(initial_stdout_fno, 1)
+        try:
+            os.dup2(initial_stdout_fno, 1)
+        finally:
+            os.close(initial_stdout_fno)
